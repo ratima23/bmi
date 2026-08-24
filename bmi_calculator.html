@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BMI Calculator & Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Kanit', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            200: '#bae6fd',
+                            300: '#7dd3fc',
+                            400: '#38bdf8',
+                            500: '#0ea5e9',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                            800: '#075985',
+                            900: '#0c4a6e',
+                        },
+                        accent: {
+                            500: '#f43f5e', // Rose
+                            600: '#e11d48',
+                        }
+                    },
+                    animation: {
+                        'blob': 'blob 7s infinite',
+                        'fade-in-up': 'fadeInUp 0.5s ease-out forwards',
+                    },
+                    keyframes: {
+                        blob: {
+                            '0%': { transform: 'translate(0px, 0px) scale(1)' },
+                            '33%': { transform: 'translate(30px, -50px) scale(1.1)' },
+                            '66%': { transform: 'translate(-20px, 20px) scale(0.9)' },
+                            '100%': { transform: 'translate(0px, 0px) scale(1)' },
+                        },
+                        fadeInUp: {
+                            '0%': { opacity: '0', transform: 'translateY(20px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #f8fafc;
+            /* Modern colorful gradient background */
+            background-image: 
+                radial-gradient(at 0% 0%, hsla(253,16%,7%,1) 0, transparent 50%), 
+                radial-gradient(at 50% 0%, hsla(225,39%,30%,1) 0, transparent 50%), 
+                radial-gradient(at 100% 0%, hsla(339,49%,30%,1) 0, transparent 50%);
+            background-attachment: fixed;
+            min-height: 100vh;
+            color: #333;
+        }
+        
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15);
+        }
+
+        /* Custom range slider styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 24px;
+            width: 24px;
+            border-radius: 50%;
+            background: #0ea5e9;
+            cursor: pointer;
+            margin-top: -10px;
+            box-shadow: 0 2px 6px rgba(14, 165, 233, 0.4);
+            border: 3px solid white;
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: #e2e8f0;
+            border-radius: 999px;
+        }
+
+        .bmi-gauge {
+            transition: all 0.5s ease-out;
+        }
+        
+        /* BMI Category Colors */
+        .bmi-underweight { color: #3b82f6; } /* Blue */
+        .bmi-normal { color: #22c55e; } /* Green */
+        .bmi-overweight { color: #f59e0b; } /* Yellow */
+        .bmi-obese1 { color: #f97316; } /* Orange */
+        .bmi-obese2 { color: #ef4444; } /* Red */
+        .bmi-obese3 { color: #991b1b; } /* Dark Red */
+    </style>
+</head>
+<body class="antialiased text-gray-800 flex flex-col items-center justify-center min-h-screen py-10 px-4">
+
+    <!-- Decorative Blobs -->
+    <div class="fixed top-0 left-0 w-full h-full overflow-hidden -z-10 pointer-events-none">
+        <div class="absolute top-0 left-1/4 w-72 h-72 bg-purple-300 rounded-full mix-blend-multiply filter blur-2xl opacity-30 animate-blob"></div>
+        <div class="absolute top-0 right-1/4 w-72 h-72 bg-yellow-300 rounded-full mix-blend-multiply filter blur-2xl opacity-30 animate-blob animation-delay-2000"></div>
+        <div class="absolute -bottom-8 left-1/3 w-72 h-72 bg-pink-300 rounded-full mix-blend-multiply filter blur-2xl opacity-30 animate-blob animation-delay-4000"></div>
+    </div>
+
+    <div class="w-full max-w-4xl mx-auto grid grid-cols-1 md:grid-cols-12 gap-6 opacity-0 animate-fade-in-up">
+        
+        <!-- Header Section -->
+        <div class="col-span-1 md:col-span-12 text-center text-white mb-4">
+            <h1 class="text-4xl md:text-5xl font-bold tracking-tight mb-2 text-transparent bg-clip-text bg-gradient-to-r from-white to-blue-200">
+                <i class="fa-solid fa-heart-pulse mr-2"></i> BMI Tracker Pro
+            </h1>
+            <p class="text-gray-200 font-light text-lg">คำนวณและติดตามดัชนีมวลกายของคุณอย่างมีสไตล์</p>
+        </div>
+
+        <!-- Left Column: Calculator Form -->
+        <div class="col-span-1 md:col-span-5 glass-panel rounded-3xl p-6 relative overflow-hidden">
+            <div class="absolute top-0 right-0 w-32 h-32 bg-blue-500 rounded-bl-full opacity-10 -z-10"></div>
+            
+            <h2 class="text-2xl font-bold mb-6 text-gray-800 border-b pb-2">
+                <i class="fa-solid fa-calculator text-brand-500 mr-2"></i> คำนวณ BMI
+            </h2>
+            
+            <!-- Gender Selection -->
+            <div class="mb-6">
+                <label class="block text-sm font-medium text-gray-700 mb-2">เพศ</label>
+                <div class="flex space-x-4">
+                    <button id="btn-male" class="flex-1 py-3 px-4 rounded-2xl border-2 border-brand-500 bg-brand-50 text-brand-700 font-medium transition-all duration-200 flex items-center justify-center shadow-sm">
+                        <i class="fa-solid fa-mars mr-2 text-xl"></i> ชาย
+                    </button>
+                    <button id="btn-female" class="flex-1 py-3 px-4 rounded-2xl border-2 border-gray-200 bg-white text-gray-500 hover:border-pink-300 font-medium transition-all duration-200 flex items-center justify-center">
+                        <i class="fa-solid fa-venus mr-2 text-xl"></i> หญิง
+                    </button>
+                </div>
+            </div>
+
+            <!-- Height Input -->
+            <div class="mb-8">
+                <div class="flex justify-between items-end mb-2">
+                    <label class="block text-sm font-medium text-gray-700">ส่วนสูง (เซนติเมตร)</label>
+                    <span id="height-val" class="text-2xl font-bold text-brand-600">170</span>
+                </div>
+                <input type="range" id="height" min="100" max="250" value="170" class="w-full">
+            </div>
+
+            <!-- Weight Input -->
+            <div class="mb-8">
+                <div class="flex justify-between items-end mb-2">
+                    <label class="block text-sm font-medium text-gray-700">น้ำหนัก (กิโลกรัม)</label>
+                    <span id="weight-val" class="text-2xl font-bold text-brand-600">65</span>
+                </div>
+                <input type="range" id="weight" min="30" max="200" value="65" class="w-full">
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-col space-y-3 mt-4">
+                <button id="btn-calculate" class="w-full py-4 bg-gradient-to-r from-brand-500 to-blue-600 hover:from-brand-600 hover:to-blue-700 text-white rounded-2xl font-bold text-lg shadow-lg transform transition hover:-translate-y-1 focus:ring-4 focus:ring-brand-300">
+                    คำนวณ BMI
+                </button>
+                
+                <div class="mt-4 pt-4 border-t border-gray-200">
+                    <label class="block text-xs font-medium text-gray-500 mb-1">ตั้งค่า Google Sheets (ใส่ URL เพื่อบันทึก 2 ที่พร้อมกัน)</label>
+                    <input type="text" id="sheet-url" placeholder="วาง URL จาก Apps Script ที่นี่ (ถ้ามี)..." class="w-full text-xs px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-brand-500 focus:border-brand-500 outline-none mb-3">
+                    
+                    <button id="btn-save" class="w-full py-3 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 rounded-2xl font-medium shadow-sm transition hidden items-center justify-center">
+                        <i class="fa-solid fa-floppy-disk mr-2 text-brand-500"></i> บันทึกข้อมูล
+                    </button>
+                </div>
+            </div>
+            
+            <div id="auth-status" class="mt-4 text-center text-xs text-gray-500">
+                <i class="fa-solid fa-spinner fa-spin mr-1"></i> กำลังเชื่อมต่อระบบบันทึกข้อมูล...
+            </div>
+        </div>
+
+        <!-- Right Column: Result & History -->
+        <div class="col-span-1 md:col-span-7 flex flex-col space-y-6">
+            
+            <!-- Result Card -->
+            <div class="glass-panel rounded-3xl p-6 flex flex-col items-center justify-center min-h-[300px] relative overflow-hidden">
+                
+                <div id="result-placeholder" class="text-center text-gray-400 flex flex-col items-center">
+                    <i class="fa-solid fa-weight-scale text-6xl mb-4 opacity-50"></i>
+                    <p class="text-lg">ปรับค่าด้านซ้ายแล้วกด "คำนวณ BMI"</p>
+                </div>
+
+                <div id="result-container" class="w-full hidden flex-col items-center animate-fade-in-up">
+                    <h3 class="text-gray-500 font-medium mb-1">ผลดัชนีมวลกายของคุณ</h3>
+                    <div class="flex items-baseline space-x-2 mb-2">
+                        <span id="bmi-value" class="text-6xl font-black text-gray-800">00.0</span>
+                        <span class="text-xl font-medium text-gray-500">BMI</span>
+                    </div>
+                    
+                    <div id="bmi-category" class="px-6 py-2 rounded-full font-bold text-lg mb-6 shadow-sm border">
+                        Category
+                    </div>
+
+                    <!-- Gauge Bar -->
+                    <div class="w-full max-w-md">
+                        <div class="flex justify-between text-xs text-gray-400 mb-1 px-1">
+                            <span>15</span>
+                            <span>18.5</span>
+                            <span>23</span>
+                            <span>25</span>
+                            <span>30</span>
+                            <span>40</span>
+                        </div>
+                        <div class="h-4 w-full rounded-full bg-gray-200 flex overflow-hidden relative">
+                            <div class="h-full bg-blue-400" style="width: 14%;"></div> <!-- <18.5 (range ~15-18.5 -> 3.5/25 * 100) -->
+                            <div class="h-full bg-green-500" style="width: 18%;"></div> <!-- 18.5-22.9 (range 4.5) -->
+                            <div class="h-full bg-yellow-400" style="width: 8%;"></div> <!-- 23-24.9 (range 2) -->
+                            <div class="h-full bg-orange-500" style="width: 20%;"></div> <!-- 25-29.9 (range 5) -->
+                            <div class="h-full bg-red-500" style="width: 40%;"></div> <!-- >=30 (range ~10) -->
+                            
+                            <!-- Indicator marker -->
+                            <div id="bmi-marker" class="absolute top-0 bottom-0 w-1 bg-gray-900 shadow-md transition-all duration-500 ease-out" style="left: 0%;">
+                                <div class="absolute -top-2 left-1/2 transform -translate-x-1/2 w-0 h-0 border-l-[6px] border-r-[6px] border-t-[8px] border-l-transparent border-r-transparent border-t-gray-900"></div>
+                            </div>
+                        </div>
+                        <div class="flex justify-between text-xs mt-2 px-2">
+                            <span class="text-blue-500 font-medium">ผอม</span>
+                            <span class="text-green-600 font-medium">ปกติ</span>
+                            <span class="text-yellow-600 font-medium">ท้วม</span>
+                            <span class="text-orange-600 font-medium">อ้วน</span>
+                            <span class="text-red-600 font-medium">อ้วนมาก</span>
+                        </div>
+                    </div>
+                    
+                    <p id="bmi-advice" class="mt-6 text-center text-gray-600 text-sm max-w-md bg-gray-50 p-4 rounded-xl border border-gray-100">
+                        คำแนะนำจะแสดงที่นี่
+                    </p>
+                </div>
+            </div>
+
+            <!-- History Section -->
+            <div class="glass-panel rounded-3xl p-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-bold text-gray-800">
+                        <i class="fa-solid fa-chart-line text-brand-500 mr-2"></i> ประวัติการบันทึก
+                    </h2>
+                    <span id="record-count" class="text-sm bg-gray-100 text-gray-600 px-3 py-1 rounded-full font-medium">0 รายการ</span>
+                </div>
+                
+                <div class="w-full h-48 mb-4">
+                    <canvas id="bmiChart"></canvas>
+                </div>
+                
+                <div class="overflow-x-auto">
+                    <table class="min-w-full text-sm text-left text-gray-500">
+                        <thead class="text-xs text-gray-700 uppercase bg-gray-50 border-b">
+                            <tr>
+                                <th scope="col" class="px-4 py-3 rounded-tl-lg">วันที่</th>
+                                <th scope="col" class="px-4 py-3">สูง (cm)</th>
+                                <th scope="col" class="px-4 py-3">หนัก (kg)</th>
+                                <th scope="col" class="px-4 py-3 text-center">BMI</th>
+                                <th scope="col" class="px-4 py-3 rounded-tr-lg"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-table-body">
+                            <!-- Data will be injected here -->
+                            <tr class="bg-white border-b">
+                                <td colspan="5" class="px-4 py-8 text-center text-gray-400">
+                                    <i class="fa-solid fa-folder-open text-3xl mb-2 block"></i>
+                                    ยังไม่มีข้อมูลประวัติ
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+        </div>
+    </div>
+    
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 flex flex-col gap-2 z-50"></div>
+
+    <script type="module">
+        // Firebase Setup
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, deleteDoc, doc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Environment variables
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'bmi-calculator-app';
+        let db, auth;
+        let currentUser = null;
+        let currentBmiData = null; // Store current calculation to save
+        let useLocalStorage = false; // Flag to indicate offline mode
+        
+        // Try to initialize Firebase
+        try {
+            const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+            if (firebaseConfig) {
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                setupAuth();
+            } else {
+                enableLocalMode();
+            }
+        } catch (e) {
+            console.error("Firebase init error:", e);
+            enableLocalMode();
+        }
+
+        function enableLocalMode() {
+            useLocalStorage = true;
+            currentUser = { uid: 'local_user' };
+            updateAuthStatus("ใช้งานโหมด Local Storage (บันทึกในเครื่อง)", "text-blue-500", "fa-hard-drive");
+            document.getElementById('btn-save').classList.remove('hidden');
+            document.getElementById('btn-save').classList.add('flex');
+            loadHistoryData();
+        }
+
+        async function setupAuth() {
+            try {
+                const initialToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+                
+                if (initialToken) {
+                    await signInWithCustomToken(auth, initialToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        currentUser = user;
+                        updateAuthStatus('พร้อมบันทึกข้อมูลแล้ว', 'text-green-500', 'fa-check-circle');
+                        document.getElementById('btn-save').classList.remove('hidden');
+                        document.getElementById('btn-save').classList.add('flex');
+                        loadHistoryData();
+                    } else {
+                        currentUser = null;
+                        document.getElementById('btn-save').classList.add('hidden');
+                        document.getElementById('btn-save').classList.remove('flex');
+                    }
+                });
+            } catch (error) {
+                console.error("Authentication error:", error);
+                updateAuthStatus("การยืนยันตัวตนล้มเหลว", "text-red-500");
+            }
+        }
+
+        
+        // DOM Elements
+        const heightSlider = document.getElementById('height');
+        const weightSlider = document.getElementById('weight');
+        const heightVal = document.getElementById('height-val');
+        const weightVal = document.getElementById('weight-val');
+        const btnMale = document.getElementById('btn-male');
+        const btnFemale = document.getElementById('btn-female');
+        const btnCalculate = document.getElementById('btn-calculate');
+        const btnSave = document.getElementById('btn-save');
+        const sheetUrlInput = document.getElementById('sheet-url');
+        
+        const resultPlaceholder = document.getElementById('result-placeholder');
+        const resultContainer = document.getElementById('result-container');
+        const bmiValueEl = document.getElementById('bmi-value');
+        const bmiCategoryEl = document.getElementById('bmi-category');
+        const bmiMarker = document.getElementById('bmi-marker');
+        const bmiAdviceEl = document.getElementById('bmi-advice');
+        
+        let gender = 'male'; // default
+        let chartInstance = null;
+        let historyUnsubscribe = null;
+
+        // UI Event Listeners
+        heightSlider.addEventListener('input', (e) => heightVal.textContent = e.target.value);
+        weightSlider.addEventListener('input', (e) => weightVal.textContent = e.target.value);
+
+        btnMale.addEventListener('click', () => setGender('male'));
+        btnFemale.addEventListener('click', () => setGender('female'));
+
+        btnCalculate.addEventListener('click', calculateBMI);
+        btnSave.addEventListener('click', saveBMIData);
+
+        function setGender(selectedGender) {
+            gender = selectedGender;
+            if (gender === 'male') {
+                // Style Male Button
+                btnMale.classList.replace('border-gray-200', 'border-brand-500');
+                btnMale.classList.replace('bg-white', 'bg-brand-50');
+                btnMale.classList.replace('text-gray-500', 'text-brand-700');
+                btnMale.classList.add('shadow-sm');
+                // Unstyle Female Button
+                btnFemale.classList.replace('border-pink-500', 'border-gray-200');
+                btnFemale.classList.replace('bg-pink-50', 'bg-white');
+                btnFemale.classList.replace('text-pink-700', 'text-gray-500');
+                btnFemale.classList.remove('shadow-sm');
+                btnFemale.classList.add('hover:border-pink-300');
+            } else {
+                // Style Female Button
+                btnFemale.classList.remove('hover:border-pink-300');
+                btnFemale.classList.replace('border-gray-200', 'border-pink-500');
+                btnFemale.classList.replace('bg-white', 'bg-pink-50');
+                btnFemale.classList.replace('text-gray-500', 'text-pink-700');
+                btnFemale.classList.add('shadow-sm');
+                // Unstyle Male Button
+                btnMale.classList.replace('border-brand-500', 'border-gray-200');
+                btnMale.classList.replace('bg-brand-50', 'bg-white');
+                btnMale.classList.replace('text-brand-700', 'text-gray-500');
+                btnMale.classList.remove('shadow-sm');
+            }
+        }
+
+        function calculateBMI() {
+            const h = parseFloat(heightSlider.value) / 100; // cm to m
+            const w = parseFloat(weightSlider.value);
+            
+            const bmi = w / (h * h);
+            const bmiRounded = bmi.toFixed(1);
+            
+            let category = '';
+            let colorClass = '';
+            let bgClass = '';
+            let advice = '';
+            let positionPercent = 0;
+
+            // Asian BMI Criteria
+            if (bmi < 18.5) {
+                category = 'น้ำหนักน้อย / ผอม';
+                colorClass = 'text-blue-600';
+                bgClass = 'bg-blue-50 border-blue-200';
+                advice = 'คุณควรรับประทานอาหารที่มีประโยชน์ให้มากขึ้น เพิ่มโปรตีนและคาร์โบไฮเดรตเชิงซ้อน และออกกำลังกายเพื่อสร้างกล้ามเนื้อ';
+                // Position logic for gauge (15 to 18.5 map to 0% to 14%)
+                positionPercent = Math.max(0, ((bmi - 15) / (18.5 - 15)) * 14);
+            } else if (bmi >= 18.5 && bmi <= 22.9) {
+                category = 'ปกติ (สุขภาพดี)';
+                colorClass = 'text-green-600';
+                bgClass = 'bg-green-50 border-green-200';
+                advice = 'ยินดีด้วย! คุณมีน้ำหนักอยู่ในเกณฑ์มาตรฐาน ควรรักษาสุขภาพด้วยการทานอาหารให้ครบ 5 หมู่ และออกกำลังกายสม่ำเสมอ';
+                // Position logic (18.5 to 22.9 map to 14% to 32%)
+                positionPercent = 14 + ((bmi - 18.5) / (22.9 - 18.5)) * 18;
+            } else if (bmi >= 23 && bmi <= 24.9) {
+                category = 'ท้วม / โรคอ้วนระดับ 1';
+                colorClass = 'text-yellow-600';
+                bgClass = 'bg-yellow-50 border-yellow-200';
+                advice = 'คุณเริ่มมีน้ำหนักเกินมาตรฐาน ควรควบคุมอาหาร ลดของหวานและของทอด และเพิ่มการออกกำลังกายแบบคาร์ดิโอ';
+                // Position logic (23 to 24.9 map to 32% to 40%)
+                positionPercent = 32 + ((bmi - 23) / (24.9 - 23)) * 8;
+            } else if (bmi >= 25 && bmi <= 29.9) {
+                category = 'อ้วน / โรคอ้วนระดับ 2';
+                colorClass = 'text-orange-600';
+                bgClass = 'bg-orange-50 border-orange-200';
+                advice = 'คุณอยู่ในเกณฑ์อ้วน ควรปรึกษาแพทย์หรือนักโภชนาการเพื่อวางแผนการลดน้ำหนักอย่างถูกวิธีเพื่อลดความเสี่ยงโรคต่างๆ';
+                // Position logic (25 to 29.9 map to 40% to 60%)
+                positionPercent = 40 + ((bmi - 25) / (29.9 - 25)) * 20;
+            } else {
+                category = 'อ้วนมาก / โรคอ้วนระดับ 3';
+                colorClass = 'text-red-600';
+                bgClass = 'bg-red-50 border-red-200';
+                advice = 'คุณอยู่ในเกณฑ์อ้วนระดับอันตราย มีความเสี่ยงสูงต่อโรคเบาหวาน ความดัน และโรคหัวใจ ควรพบแพทย์เพื่อรับคำแนะนำทันที';
+                // Position logic (30 to 40 map to 60% to 100%)
+                positionPercent = Math.min(100, 60 + ((bmi - 30) / (40 - 30)) * 40);
+            }
+
+            // Update UI
+            resultPlaceholder.classList.add('hidden');
+            resultContainer.classList.remove('hidden');
+            
+            bmiValueEl.textContent = bmiRounded;
+            bmiValueEl.className = `text-6xl font-black ${colorClass}`;
+            
+            bmiCategoryEl.textContent = category;
+            bmiCategoryEl.className = `px-6 py-2 rounded-full font-bold text-lg mb-6 shadow-sm border ${bgClass} ${colorClass}`;
+            
+            bmiAdviceEl.textContent = advice;
+            
+            // Move marker
+            setTimeout(() => {
+                bmiMarker.style.left = `${positionPercent}%`;
+            }, 100);
+
+            // Store current data for saving
+            currentBmiData = {
+                height: parseFloat(heightSlider.value),
+                weight: parseFloat(weightSlider.value),
+                bmi: parseFloat(bmiRounded),
+                category: category,
+                gender: gender,
+                timestamp: new Date() // Will be overwritten by serverTimestamp if saved
+            };
+            
+            // Highlight save button
+            if (currentUser) {
+                btnSave.classList.add('ring-2', 'ring-brand-400', 'ring-offset-2');
+                setTimeout(() => btnSave.classList.remove('ring-2', 'ring-brand-400', 'ring-offset-2'), 2000);
+            }
+        }
+
+        
+        function updateAuthStatus(msg, colorClass, iconClass = 'fa-info-circle') {
+            const el = document.getElementById('auth-status');
+            el.innerHTML = `<i class="fa-solid ${iconClass} mr-1"></i> ${msg}`;
+            el.className = `mt-4 text-center text-xs ${colorClass}`;
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const bg = type === 'success' ? 'bg-green-500' : 'bg-red-500';
+            const icon = type === 'success' ? 'fa-check' : 'fa-triangle-exclamation';
+            
+            toast.className = `${bg} text-white px-4 py-3 rounded-lg shadow-lg flex items-center space-x-3 transform transition-all duration-300 translate-y-10 opacity-0`;
+            toast.innerHTML = `
+                <div class="bg-white/20 rounded-full w-6 h-6 flex items-center justify-center">
+                    <i class="fa-solid ${icon} text-sm"></i>
+                </div>
+                <p class="font-medium text-sm">${message}</p>
+            `;
+            
+            container.appendChild(toast);
+            
+            // Animate in
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-10', 'opacity-0');
+            });
+            
+            // Animate out and remove
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-x-10');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        async function saveBMIData() {
+            if (!currentUser) {
+                showToast('ไม่สามารถบันทึกได้ กรุณารอการเชื่อมต่อระบบ', 'error');
+                return;
+            }
+            if (!currentBmiData) {
+                showToast('กรุณาคำนวณ BMI ก่อนบันทึก', 'error');
+                return;
+            }
+
+            const oldIcon = btnSave.innerHTML;
+            btnSave.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> กำลังบันทึก...';
+            btnSave.disabled = true;
+
+            const scriptUrl = sheetUrlInput.value.trim();
+            let isLocalSaved = false;
+            let isSheetSaved = false;
+
+            // 1. บันทึกลงระบบประวัติในเว็บ (Firebase หรือ Local Storage)
+            if (useLocalStorage) {
+                try {
+                    let history = JSON.parse(localStorage.getItem('bmi_history') || '[]');
+                    const newRecord = {
+                        ...currentBmiData,
+                        id: 'local_' + Date.now(),
+                        timestamp: new Date().toISOString()
+                    };
+                    history.push(newRecord);
+                    localStorage.setItem('bmi_history', JSON.stringify(history));
+                    isLocalSaved = true;
+                    loadHistoryData();
+                } catch(e) {
+                    console.error("Local save error:", e);
+                }
+            } else {
+                try {
+                    const colRef = collection(db, 'artifacts', appId, 'users', currentUser.uid, 'bmi_history');
+                    const dataToSave = {
+                        ...currentBmiData,
+                        timestamp: serverTimestamp() 
+                    };
+                    await addDoc(colRef, dataToSave);
+                    isLocalSaved = true;
+                } catch (error) {
+                    console.error("Firestore save error: ", error);
+                }
+            }
+
+            // 2. ถ้าใส่ URL ของ Google Sheets ไว้ ให้บันทึกไปที่ชีตด้วย
+            if (scriptUrl && isLocalSaved) {
+                const params = new URLSearchParams();
+                params.append('date', new Date().toLocaleString('th-TH'));
+                params.append('gender', currentBmiData.gender === 'male' ? 'ชาย' : 'หญิง');
+                params.append('height', currentBmiData.height);
+                params.append('weight', currentBmiData.weight);
+                params.append('bmi', currentBmiData.bmi);
+                params.append('category', currentBmiData.category);
+
+                try {
+                    await fetch(scriptUrl, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded'
+                        },
+                        body: params.toString()
+                    });
+                    isSheetSaved = true;
+                } catch (error) {
+                    console.error("Sheet save error: ", error);
+                }
+            }
+
+            // 3. แจ้งเตือนผู้ใช้งานสรุปผล
+            if (isLocalSaved && isSheetSaved) {
+                showToast('บันทึกข้อมูลลงเว็บและ Google Sheets แล้ว', 'success');
+            } else if (isLocalSaved && scriptUrl && !isSheetSaved) {
+                showToast('บันทึกลงเว็บสำเร็จ แต่เชื่อมต่อ Sheets ไม่ได้', 'error');
+            } else if (isLocalSaved) {
+                showToast('บันทึกข้อมูลเรียบร้อยแล้ว');
+            } else {
+                showToast('เกิดข้อผิดพลาดในการบันทึกข้อมูล', 'error');
+            }
+            
+            btnSave.innerHTML = oldIcon;
+            btnSave.disabled = false;
+        }
+
+        function loadHistoryData() {
+            if (!currentUser) return;
+
+            if (useLocalStorage) {
+                let history = JSON.parse(localStorage.getItem('bmi_history') || '[]');
+                
+                const historyData = history.map(item => ({
+                    ...item,
+                    timeObj: new Date(item.timestamp)
+                }));
+
+                // Sort in memory (newest first)
+                historyData.sort((a, b) => b.timeObj - a.timeObj);
+                
+                renderHistoryUI(historyData);
+                updateChart(historyData);
+                
+                document.getElementById('record-count').textContent = `${historyData.length} รายการ`;
+                return;
+            }
+            
+            if (!db) return;
+
+            // STRICT RULE 1: Correct path
+            const colRef = collection(db, 'artifacts', appId, 'users', currentUser.uid, 'bmi_history');
+            
+            // Note: Not using orderBy to comply with STRICT RULE 2 (no complex queries without setup)
+            // We fetch all and sort in memory.
+            
+            if (historyUnsubscribe) historyUnsubscribe();
+            
+            historyUnsubscribe = onSnapshot(colRef, (snapshot) => {
+                const historyData = [];
+                snapshot.forEach((doc) => {
+                    const data = doc.data();
+                    // Handle serverTimestamp which might be null locally before syncing
+                    const time = data.timestamp ? data.timestamp.toDate() : new Date();
+                    historyData.push({ id: doc.id, ...data, timeObj: time });
+                });
+
+                // Sort in memory (newest first)
+                historyData.sort((a, b) => b.timeObj - a.timeObj);
+                
+                renderHistoryUI(historyData);
+                updateChart(historyData);
+                
+                document.getElementById('record-count').textContent = `${historyData.length} รายการ`;
+                
+            }, (error) => {
+                console.error("Error fetching history: ", error);
+                document.getElementById('history-table-body').innerHTML = `
+                    <tr><td colspan="5" class="px-4 py-4 text-center text-red-400">เกิดข้อผิดพลาดในการโหลดข้อมูล</td></tr>
+                `;
+            });
+        }
+        
+        // Expose delete function to window so inline onclick can access it
+        window.deleteRecord = async function(docId) {
+            if (!currentUser) return;
+            if (!confirm('คุณต้องการลบข้อมูลนี้ใช่หรือไม่?')) return;
+            
+            if (useLocalStorage) {
+                let history = JSON.parse(localStorage.getItem('bmi_history') || '[]');
+                history = history.filter(item => item.id !== docId);
+                localStorage.setItem('bmi_history', JSON.stringify(history));
+                
+                showToast('ลบข้อมูลเรียบร้อยแล้ว');
+                loadHistoryData();
+                return;
+            }
+
+            if (!db) return;
+
+            try {
+                const docRef = doc(db, 'artifacts', appId, 'users', currentUser.uid, 'bmi_history', docId);
+                await deleteDoc(docRef);
+                showToast('ลบข้อมูลเรียบร้อยแล้ว');
+            } catch (error) {
+                console.error("Error deleting document:", error);
+                showToast('ไม่สามารถลบข้อมูลได้', 'error');
+            }
+        };
+
+        function renderHistoryUI(data) {
+            const tbody = document.getElementById('history-table-body');
+            
+            if (data.length === 0) {
+                tbody.innerHTML = `
+                    <tr class="bg-white border-b">
+                        <td colspan="5" class="px-4 py-8 text-center text-gray-400">
+                            <i class="fa-solid fa-folder-open text-3xl mb-2 block"></i>
+                            ยังไม่มีข้อมูลประวัติ
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = '';
+            
+            // Limit display to last 10 records for table
+            const displayData = data.slice(0, 10);
+            
+            displayData.forEach(item => {
+                const dateStr = new Intl.DateTimeFormat('th-TH', { 
+                    day: '2-digit', month: 'short', year: '2-digit' 
+                }).format(item.timeObj);
+                
+                let badgeColor = 'bg-gray-100 text-gray-800';
+                if (item.bmi < 18.5) badgeColor = 'bg-blue-100 text-blue-800';
+                else if (item.bmi <= 22.9) badgeColor = 'bg-green-100 text-green-800';
+                else if (item.bmi <= 24.9) badgeColor = 'bg-yellow-100 text-yellow-800';
+                else if (item.bmi <= 29.9) badgeColor = 'bg-orange-100 text-orange-800';
+                else badgeColor = 'bg-red-100 text-red-800';
+
+                const tr = document.createElement('tr');
+                tr.className = "bg-white border-b hover:bg-gray-50 transition-colors";
+                tr.innerHTML = `
+                    <td class="px-4 py-3 whitespace-nowrap">${dateStr}</td>
+                    <td class="px-4 py-3">${item.height}</td>
+                    <td class="px-4 py-3">${item.weight}</td>
+                    <td class="px-4 py-3 text-center">
+                        <span class="px-2 py-1 rounded text-xs font-bold ${badgeColor}">${item.bmi}</span>
+                    </td>
+                    <td class="px-4 py-3 text-right">
+                        <button onclick="deleteRecord('${item.id}')" class="text-gray-400 hover:text-red-500 transition">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function updateChart(data) {
+            const ctx = document.getElementById('bmiChart').getContext('2d');
+            
+            // Prepare data (oldest first for chart, limit to 15 points)
+            const chartData = [...data].slice(0, 15).reverse();
+            
+            const labels = chartData.map(item => {
+                return new Intl.DateTimeFormat('th-TH', { day: 'numeric', month: 'short' }).format(item.timeObj);
+            });
+            const bmiValues = chartData.map(item => item.bmi);
+            
+            // Define colors based on value
+            const pointColors = chartData.map(item => {
+                if (item.bmi < 18.5) return '#3b82f6';
+                if (item.bmi <= 22.9) return '#22c55e';
+                if (item.bmi <= 24.9) return '#eab308';
+                if (item.bmi <= 29.9) return '#f97316';
+                return '#ef4444';
+            });
+
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'BMI Trend',
+                        data: bmiValues,
+                        borderColor: '#0ea5e9',
+                        backgroundColor: 'rgba(14, 165, 233, 0.1)',
+                        borderWidth: 2,
+                        pointBackgroundColor: pointColors,
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 2,
+                        pointRadius: 5,
+                        pointHoverRadius: 7,
+                        fill: true,
+                        tension: 0.3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return `BMI: ${context.parsed.y}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            suggestedMin: 15,
+                            suggestedMax: 35,
+                            grid: {
+                                color: 'rgba(0, 0, 0, 0.05)',
+                                drawBorder: false
+                            },
+                            ticks: {
+                                font: { family: 'Kanit' }
+                            }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: {
+                                font: { family: 'Kanit' },
+                                maxTicksLimit: 7
+                            }
+                        }
+                    },
+                    animation: {
+                        duration: 1000,
+                        easing: 'easeOutQuart'
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
